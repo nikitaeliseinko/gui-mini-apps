@@ -5,6 +5,7 @@
 const input = document.getElementById('task-input');
 const addButton = document.getElementById('add-button');
 const list = document.getElementById('task-list');
+const progress = document.getElementById('task-progress');
 const status = document.getElementById('status');
 
 let tasks = []; // [{ title, done }, ...] — состояние приложения
@@ -47,6 +48,8 @@ function render() {
   );
 
   const done = tasks.filter((task) => task.done).length;
+  progress.max = Math.max(1, tasks.length);
+  progress.value = done;
   status.textContent = `Всего задач: ${tasks.length}    Выполнено: ${done}`;
 }
 
