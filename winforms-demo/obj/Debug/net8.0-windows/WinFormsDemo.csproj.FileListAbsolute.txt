@@ -1,0 +1,14 @@
+C:\Users\dimas\Desktop\gui-mini-apps\winforms-demo\bin\Debug\net8.0-windows\WinFormsDemo.exe
+C:\Users\dimas\Desktop\gui-mini-apps\winforms-demo\bin\Debug\net8.0-windows\WinFormsDemo.deps.json
+C:\Users\dimas\Desktop\gui-mini-apps\winforms-demo\bin\Debug\net8.0-windows\WinFormsDemo.runtimeconfig.json
+C:\Users\dimas\Desktop\gui-mini-apps\winforms-demo\bin\Debug\net8.0-windows\WinFormsDemo.dll
+C:\Users\dimas\Desktop\gui-mini-apps\winforms-demo\bin\Debug\net8.0-windows\WinFormsDemo.pdb
+C:\Users\dimas\Desktop\gui-mini-apps\winforms-demo\obj\Debug\net8.0-windows\WinFormsDemo.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\dimas\Desktop\gui-mini-apps\winforms-demo\obj\Debug\net8.0-windows\WinFormsDemo.AssemblyInfoInputs.cache
+C:\Users\dimas\Desktop\gui-mini-apps\winforms-demo\obj\Debug\net8.0-windows\WinFormsDemo.AssemblyInfo.cs
+C:\Users\dimas\Desktop\gui-mini-apps\winforms-demo\obj\Debug\net8.0-windows\WinFormsDemo.csproj.CoreCompileInputs.cache
+C:\Users\dimas\Desktop\gui-mini-apps\winforms-demo\obj\Debug\net8.0-windows\WinFormsDemo.dll
+C:\Users\dimas\Desktop\gui-mini-apps\winforms-demo\obj\Debug\net8.0-windows\refint\WinFormsDemo.dll
+C:\Users\dimas\Desktop\gui-mini-apps\winforms-demo\obj\Debug\net8.0-windows\WinFormsDemo.pdb
+C:\Users\dimas\Desktop\gui-mini-apps\winforms-demo\obj\Debug\net8.0-windows\WinFormsDemo.genruntimeconfig.cache
+C:\Users\dimas\Desktop\gui-mini-apps\winforms-demo\obj\Debug\net8.0-windows\ref\WinFormsDemo.dll
