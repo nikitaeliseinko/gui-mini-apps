@@ -4,6 +4,7 @@
 
 const input = document.getElementById('task-input');
 const addButton = document.getElementById('add-button');
+const search = document.getElementById('task-search');
 const list = document.getElementById('task-list');
 const status = document.getElementById('status');
 
@@ -14,8 +15,11 @@ const loadTasks = () => window.tasksApi.load();
 const saveTasks = () => window.tasksApi.save(tasks).catch(console.error);
 
 function render() {
+  const query = search.value.trim().toLocaleLowerCase();
   list.replaceChildren(
-    ...tasks.map((task, index) => {
+    ...tasks.map((task, index) => ({ task, index }))
+      .filter(({ task }) => task.title.toLocaleLowerCase().includes(query))
+      .map(({ task, index }) => {
       const li = document.createElement('li');
       if (task.done) li.classList.add('done');
 
@@ -61,6 +65,7 @@ function addTask() {
   saveTasks();
 }
 
+search.addEventListener('input', render);
 addButton.addEventListener('click', addTask);
 input.addEventListener('keydown', (event) => {
   if (event.key === 'Enter') addTask();
