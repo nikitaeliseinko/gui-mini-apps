@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Text.Json;
 
 namespace WinFormsDemo;
 
@@ -9,7 +10,8 @@ namespace WinFormsDemo;
 public sealed class MainForm : Form
 {
     private readonly BindingList<TaskItem> _tasks = new();
-    private readonly BindingSource _source = new();
+    private readonly TextBox _searchTextBox = new();
+    private readonly ComboBox _filterBox = new();
 
     private readonly TextBox _taskTextBox = new();
     private readonly DataGridView _grid = new();
@@ -24,12 +26,21 @@ public sealed class MainForm : Form
         Size = new Size(820, 540);
 
         BuildInterface();
-
-        _source.DataSource = _tasks;
-        _grid.DataSource = _source;
-
-        _tasks.ListChanged += (_, _) => UpdateSummary();
+        LoadTasks();
+        RefreshView();
         UpdateSummary();
+
+        _tasks.ListChanged += (_, e) =>
+        {
+            // Перестраиваем таблицу после того, как она закончит правку ячейки.
+            if (e.ListChangedType == ListChangedType.ItemChanged)
+                BeginInvoke(RefreshView);
+            else
+                RefreshView();
+
+            UpdateSummary();
+            SaveTasks();
+        };
     }
 
     private void BuildInterface()
@@ -78,6 +89,28 @@ public sealed class MainForm : Form
         inputPanel.Controls.Add(_taskTextBox);
         inputPanel.Controls.Add(addButton);
 
+        // Поиск и фильтр
+        var filterPanel = new Panel
+        {
+            Dock = DockStyle.Top,
+            Height = 40,
+            Padding = new Padding(12, 0, 12, 8)
+        };
+
+        _searchTextBox.Dock = DockStyle.Fill;
+        _searchTextBox.PlaceholderText = "Поиск по названию...";
+        _searchTextBox.TextChanged += (_, _) => RefreshView();
+
+        _filterBox.Dock = DockStyle.Right;
+        _filterBox.Width = 150;
+        _filterBox.DropDownStyle = ComboBoxStyle.DropDownList;
+        _filterBox.Items.AddRange(new object[] { "Все", "Активные", "Выполненные" });
+        _filterBox.SelectedIndex = 0;
+        _filterBox.SelectedIndexChanged += (_, _) => RefreshView();
+
+        filterPanel.Controls.Add(_searchTextBox);
+        filterPanel.Controls.Add(_filterBox);
+
         // Таблица задач
         _grid.Dock = DockStyle.Fill;
         _grid.AutoGenerateColumns = false;
@@ -99,7 +132,15 @@ public sealed class MainForm : Form
             DataPropertyName = nameof(TaskItem.Title),
             HeaderText = "Задача",
             ReadOnly = true,
-            FillWeight = 82
+            FillWeight = 60
+        });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn
+        {
+            DataPropertyName = nameof(TaskItem.CreatedAt),
+            HeaderText = "Создана",
+            ReadOnly = true,
+            FillWeight = 24,
+            DefaultCellStyle = { Format = "dd.MM.yyyy HH:mm" }
         });
 
         // CheckBoxCell по умолчанию фиксирует изменение при потере фокуса.
@@ -135,8 +176,16 @@ public sealed class MainForm : Form
         var clearCompletedButton = new Button { Text = "Удалить выполненные", AutoSize = true };
         clearCompletedButton.Click += (_, _) => RemoveCompletedTasks();
 
+        var completeAllButton = new Button { Text = "Выполнить все", AutoSize = true };
+        completeAllButton.Click += (_, _) =>
+        {
+            foreach (var task in _tasks)
+                task.IsDone = true;
+        };
+
         buttonsPanel.Controls.Add(deleteButton);
         buttonsPanel.Controls.Add(clearCompletedButton);
+        buttonsPanel.Controls.Add(completeAllButton);
         bottomPanel.Controls.Add(buttonsPanel);
         bottomPanel.Controls.Add(_progressBar);
 
@@ -146,6 +195,7 @@ public sealed class MainForm : Form
 
         Controls.Add(_grid);
         Controls.Add(bottomPanel);
+        Controls.Add(filterPanel);
         Controls.Add(inputPanel);
         Controls.Add(menu);
         Controls.Add(statusStrip);
@@ -162,6 +212,14 @@ public sealed class MainForm : Form
                 "Пустая задача",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information);
+            _taskTextBox.Focus();
+            return;
+        }
+
+        if (_tasks.Any(t => t.Title.Equals(title, StringComparison.CurrentCultureIgnoreCase)))
+        {
+            MessageBox.Show(this, "Такая задача уже есть.", "Дубликат",
+                MessageBoxButtons.OK, MessageBoxIcon.Information);
             _taskTextBox.Focus();
             return;
         }
@@ -213,34 +271,44 @@ public sealed class MainForm : Form
         _progressBar.Maximum = Math.Max(total, 1);
         _progressBar.Value = Math.Min(completed, _progressBar.Maximum);
     }
-}
 
-/// <summary>
-/// Модель одной задачи. INotifyPropertyChanged уведомляет механизм
-/// привязки данных WinForms об изменении свойства IsDone.
-/// </summary>
-public sealed class TaskItem : INotifyPropertyChanged
-{
-    private bool _isDone;
-
-    public TaskItem(string title) => Title = title;
-
-    public string Title { get; }
-
-    public bool IsDone
+    private void RefreshView()
     {
-        get => _isDone;
-        set
-        {
-            if (_isDone == value)
-                return;
+        var query = _searchTextBox.Text.Trim();
+        _grid.DataSource = _tasks
+            .Where(t => _filterBox.SelectedIndex switch
+            {
+                1 => !t.IsDone,
+                2 => t.IsDone,
+                _ => true
+            })
+            .Where(t => t.Title.Contains(query, StringComparison.CurrentCultureIgnoreCase))
+            .ToList();
+    }
 
-            _isDone = value;
-            PropertyChanged?.Invoke(
-                this,
-                new PropertyChangedEventArgs(nameof(IsDone)));
+    private void LoadTasks()
+    {
+        try
+        {
+            foreach (var task in TaskStorage.Load())
+                _tasks.Add(task);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            MessageBox.Show(this, $"Не удалось загрузить задачи: {ex.Message}", "Ошибка",
+                MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
 
-    public event PropertyChangedEventHandler? PropertyChanged;
+    private void SaveTasks()
+    {
+        try
+        {
+            TaskStorage.Save(_tasks);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _statusLabel.Text = $"Не удалось сохранить: {ex.Message}";
+        }
+    }
 }
