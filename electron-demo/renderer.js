@@ -6,8 +6,26 @@ const input = document.getElementById('task-input');
 const addButton = document.getElementById('add-button');
 const list = document.getElementById('task-list');
 const status = document.getElementById('status');
+const themeToggle = document.getElementById('theme-toggle');
 
 let tasks = []; // [{ title, done }, ...] — состояние приложения
+
+// выбранная тема сохраняется между запусками приложения
+const savedTheme = localStorage.getItem('app-theme');
+if (savedTheme === 'dark') document.body.classList.add('dark-theme');
+
+function updateThemeButton() {
+  const isDark = document.body.classList.contains('dark-theme');
+  themeToggle.textContent = isDark ? 'Светлая тема' : 'Тёмная тема';
+}
+
+updateThemeButton();
+themeToggle.addEventListener('click', () => {
+  document.body.classList.toggle('dark-theme');
+  const theme = document.body.classList.contains('dark-theme') ? 'dark' : 'light';
+  localStorage.setItem('app-theme', theme);
+  updateThemeButton();
+});
 
 // Единственный способ достучаться до файловой системы — «мост» из preload.js.
 const loadTasks = () => window.tasksApi.load();

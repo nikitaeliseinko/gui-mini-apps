@@ -6,20 +6,58 @@
   <meta charset="utf-8" />
   <title>Electron Demo — список задач</title>
   <style>
+    :root {
+      color-scheme: light;
+      --page-bg: #f4f5f7;
+      --text: #222;
+      --card-bg: #fff;
+      --border: #e2e5ea;
+      --muted: #555;
+      --delete-hover: #fee2e2;
+    }
+
+    body.dark-theme {
+      color-scheme: dark;
+      --page-bg: #171923;
+      --text: #edf0f7;
+      --card-bg: #252a38;
+      --border: #3b4252;
+      --muted: #b2bac9;
+      --delete-hover: #482b35;
+    }
+
     body {
       margin: 0;
       font-family: system-ui, sans-serif;
-      background: #f4f5f7;
-      color: #222;
+      background: var(--page-bg);
+      color: var(--text);
+      transition: background-color 0.2s, color 0.2s;
     }
 
     header {
       padding: 16px 20px 0;
     }
 
+    .header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
     h1 {
-      margin: 0 0 12px;
+      margin: 0;
       font-size: 18px;
+    }
+
+    #theme-toggle {
+      background: #4b5563;
+      white-space: nowrap;
+    }
+
+    #theme-toggle:hover {
+      background: #374151;
     }
 
     .input-row {
@@ -61,8 +99,8 @@
       gap: 10px;
       margin-bottom: 6px;
       padding: 8px 12px;
-      background: #fff;
-      border: 1px solid #e2e5ea;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
       border-radius: 6px;
     }
 
@@ -83,21 +121,24 @@
     }
 
     #task-list li button:hover {
-      background: #fee2e2;
+      background: var(--delete-hover);
     }
 
     footer {
       padding: 10px 20px;
-      border-top: 1px solid #e2e5ea;
-      background: #fff;
-      color: #555;
+      border-top: 1px solid var(--border);
+      background: var(--card-bg);
+      color: var(--muted);
       font-size: 13px;
     }
   </style>
 </head>
 <body>
   <header>
-    <h1>Список задач (Electron)</h1>
+    <div class="header-row">
+      <h1>Список задач (Electron)</h1>
+      <button id="theme-toggle" type="button">🌙 Тёмная тема</button>
+    </div>
     <div class="input-row">
       <input id="task-input" type="text" placeholder="Введите новую задачу..." />
       <button id="add-button" type="button">Добавить</button>
