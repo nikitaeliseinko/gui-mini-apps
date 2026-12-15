@@ -10,7 +10,10 @@
     Tab        переключить активную панель
     Enter      открыть каталог / показать файл
     Backspace  на уровень вверх
+    /          фильтр файлов по имени
+    Ctrl+H     показать / скрыть скрытые файлы
     F3         просмотр файла
+    F4         редактирование файла
     F5         копировать в каталог другой панели
     F6         переместить / переименовать
     F7         создать каталог
@@ -33,9 +36,18 @@ from textual.containers import Container, Horizontal, Vertical
 from textual.message import Message
 from textual.screen import ModalScreen
 from textual.theme import Theme
-from textual.widgets import Footer, Header, Input, Label, ListView, ListItem, Static
+from textual.widgets import (
+    Footer,
+    Header,
+    Input,
+    Label,
+    ListItem,
+    ListView,
+    Static,
+    TextArea,
+)
 
-MAX_VIEW_BYTES = 200_000  # сколько байт файла показываем в просмотре
+MAX_VIEW_BYTES = 200_000  # сколько байт файла показываем в просмотре/редакторе
 
 
 # ---------------------------------------------------------------------------
@@ -57,17 +69,27 @@ class Entry:
         return self.name + ("/" if self.is_dir else "")
 
 
-def scan_dir(path: Path) -> list[Entry]:
+def scan_dir(
+    path: Path,
+    *,
+    show_hidden: bool = True,
+    filter_query: str = "",
+) -> list[Entry]:
     """Список содержимого каталога: «..», затем каталоги, затем файлы."""
     entries: list[Entry] = []
     parent = path.parent
     if parent != path:  # не для корня «/»
         entries.append(Entry("..", parent, True, None, None))
 
+    needle = filter_query.strip().casefold()
     dirs: list[Entry] = []
     files: list[Entry] = []
     with os.scandir(path) as it:
         for de in it:
+            if not show_hidden and de.name.startswith("."):
+                continue
+            if needle and needle not in de.name.casefold():
+                continue
             try:
                 is_dir = de.is_dir()
                 st = de.stat()
@@ -160,7 +182,7 @@ MC_THEME = Theme(
 
 
 # ---------------------------------------------------------------------------
-# Виджеты панелей
+# Виджеты панелей и фильтра
 # ---------------------------------------------------------------------------
 
 class FileItem(ListItem):
@@ -226,6 +248,7 @@ class FilePanel(Vertical):
 
     def __init__(self, path: Path, **kwargs) -> None:
         self.path = path
+        self.filter_query = ""
         self.list_view = FileList()
         super().__init__(**kwargs)
 
@@ -237,13 +260,19 @@ class FilePanel(Vertical):
 
     async def reload(self, select_name: str | None = None) -> None:
         """Перечитывает каталог и перестраивает список."""
+        show_hidden = getattr(self.app, "show_hidden", True)
         try:
-            entries = scan_dir(self.path)
+            entries = scan_dir(
+                self.path,
+                show_hidden=show_hidden,
+                filter_query=self.filter_query,
+            )
         except OSError as exc:  # каталог удалили или закрыли прямо во время работы
             self.app.notify(f"Не удалось читать {self.path}: {exc}", severity="error")
             self.path = Path.home()
+            self.filter_query = ""
             try:
-                entries = scan_dir(self.path)
+                entries = scan_dir(self.path, show_hidden=show_hidden)
             except OSError:
                 return
 
@@ -261,35 +290,80 @@ class FilePanel(Vertical):
         lv.index = index if entries else None
 
         self.border_title = display_path(self.path)
-        self.border_subtitle = f"{max(len(entries) - 1, 0)} эл."
+        count = max(len(entries) - 1, 0) if entries and entries[0].name == ".." else len(entries)
+        suffix = f" · фильтр: {self.filter_query}" if self.filter_query else ""
+        self.border_subtitle = f"{count} эл.{suffix}"
         self.app.refresh_status()
 
+    async def set_filter(self, query: str) -> None:
+        current = self.list_view.current_entry
+        keep_name = current.name if current is not None else None
+        self.filter_query = query.strip()
+        await self.reload(select_name=keep_name)
+
     async def change_dir(self, path: Path, select_name: str | None = None) -> bool:
+        show_hidden = getattr(self.app, "show_hidden", True)
         try:
-            scan_dir(path)  # проверяем заранее, что каталог читается
+            scan_dir(path, show_hidden=show_hidden)  # проверяем заранее, что каталог читается
         except OSError as exc:
             self.app.notify(f"Не удалось открыть {display_path(path)}: {exc}",
                             severity="error", title="Каталог")
             return False
         self.path = Path(path)
+        self.filter_query = ""
         await self.reload(select_name)
         return True
 
 
+class FilterInput(Input):
+    """Поле фильтрации с поддержкой Esc для сброса фильтра."""
+
+    BINDINGS = [Binding("escape", "cancel_filter", "Сбросить", priority=True)]
+
+    async def action_cancel_filter(self) -> None:
+        await self.app.reset_filter_and_close()
+
+
+class FilterBar(Horizontal):
+    """Выдвижная строка быстрого фильтра по имени (/)."""
+
+    def compose(self) -> ComposeResult:
+        yield Label(" Фильтр (/):", id="filter-label")
+        yield FilterInput(
+            placeholder="часть имени файла (Enter — применить, Esc — сбросить)",
+            id="filter-input",
+        )
+
+
 class StatusBar(Static):
-    """Нижняя строка: что выбрано, размер, дата, сколько элементов."""
+    """Нижняя строка: что выбрано, размер, дата, сколько элементов и режимы."""
 
     def show(self, panel: FilePanel) -> None:
         entries = panel.list_view.entries
-        count = max(len(entries) - 1, 0)
+        count = max(len(entries) - 1, 0) if entries and entries[0].name == ".." else len(entries)
+        show_hidden = getattr(panel.app, "show_hidden", True)
+        mode_tags: list[str] = []
+        if panel.filter_query:
+            mode_tags.append(f"фильтр: «{panel.filter_query}»")
+        if not show_hidden:
+            mode_tags.append("скрытые: выкл")
+
         entry = panel.list_view.current_entry
         if entry is None:
-            self.update(f" {display_path(panel.path)}  ·  {count} эл. ")
+            parts = [display_path(panel.path), f"{count} эл.", *mode_tags]
+            self.update("  ·  ".join(p for p in parts if p))
             return
         kind = "каталог" if entry.is_dir else human_size(entry.size)
         mtime = (datetime.fromtimestamp(entry.mtime).strftime("%d.%m.%Y %H:%M")
                  if entry.mtime else "")
-        parts = [entry.display, kind, mtime, f"{count} эл.", display_path(panel.path)]
+        parts = [
+            entry.display,
+            kind,
+            mtime,
+            f"{count} эл.",
+            *mode_tags,
+            display_path(panel.path),
+        ]
         self.update("  ·  ".join(p for p in parts if p))
 
 
@@ -361,6 +435,39 @@ class ViewScreen(ModalScreen[None]):
             yield Static(self.text, id="view")
 
 
+class EditScreen(ModalScreen[str | None]):
+    """Редактирование текстового файла (F4): Ctrl+S — сохранить, Esc — отмена."""
+
+    BINDINGS = [
+        Binding("ctrl+s", "save", "Сохранить", priority=True),
+        Binding("escape", "cancel", "Закрыть", priority=True),
+    ]
+
+    def __init__(self, path: str, text: str) -> None:
+        super().__init__()
+        self.file_path = path
+        self.text = text
+
+    def compose(self) -> ComposeResult:
+        with Container(id="edit-box"):
+            yield Static(f"Редактирование: {self.file_path}", id="edit-title")
+            yield TextArea(self.text, id="editor")
+            yield Static(
+                "Ctrl+S — сохранить · Esc — закрыть без сохранения",
+                classes="hint",
+            )
+
+    def on_mount(self) -> None:
+        self.query_one("#editor", TextArea).focus()
+
+    def action_save(self) -> None:
+        editor = self.query_one("#editor", TextArea)
+        self.dismiss(editor.text)
+
+    def action_cancel(self) -> None:
+        self.dismiss(None)
+
+
 # ---------------------------------------------------------------------------
 # Приложение
 # ---------------------------------------------------------------------------
@@ -391,6 +498,17 @@ class MCApp(App):
     FilePanel .dir Label { text-style: bold; color: $primary; }
     FilePanel ListItem.-highlight Label { color: #000000; }
 
+    FilterBar {
+        height: 3;
+        background: $surface;
+        color: $foreground;
+        display: none;
+        align: left middle;
+    }
+    FilterBar.visible { display: block; }
+    #filter-label { padding: 1 1 0 1; text-style: bold; color: $warning; }
+    #filter-input { width: 1fr; }
+
     #status { height: 1; background: $panel; color: $foreground; }
 
     Prompt, Confirm { align: center middle; }
@@ -404,22 +522,27 @@ class MCApp(App):
     #dialog-box Input { border: tall $foreground; margin-top: 1; }
     .hint { text-style: italic dim; padding-top: 1; }
 
-    ViewScreen { align: center middle; }
-    #view-box {
+    ViewScreen, EditScreen { align: center middle; }
+    #view-box, #edit-box {
         width: 92%;
         height: 92%;
         padding: 0 1;
         border: round $accent;
         background: $surface;
     }
-    #view-title { text-style: bold; }
+    #view-title, #edit-title { text-style: bold; }
     #view { height: 1fr; overflow-y: auto; }
+    #editor { height: 1fr; margin-top: 1; border: tall $foreground; }
     """
 
     BINDINGS = [
         Binding("tab", "switch_panels", "Панели", priority=True),
         Binding("backspace", "go_up", "Вверх"),
+        Binding("slash", "filter", "Фильтр"),
+        Binding("ctrl+h", "toggle_hidden", "Скрытые"),
+        Binding("escape", "clear_filter", "Сброс фильтра", show=False),
         Binding("f3", "view", "Просмотр"),
+        Binding("f4", "edit", "Правка"),
         Binding("f5", "copy", "Копировать"),
         Binding("f6", "move", "Переместить"),
         Binding("f7", "mkdir", "Каталог"),
@@ -433,6 +556,7 @@ class MCApp(App):
         self.theme = "mc"
         self._paths = [left, right]
         self._active_index = 0
+        self.show_hidden = True
 
     # --- композация и состояние панелей -----------------------------------
 
@@ -441,6 +565,7 @@ class MCApp(App):
         with Horizontal(id="columns"):
             yield FilePanel(self._paths[0], id="left")
             yield FilePanel(self._paths[1], id="right")
+        yield FilterBar(id="filter-bar")
         yield StatusBar(id="status")
         yield Footer()
 
@@ -484,6 +609,45 @@ class MCApp(App):
         self._set_active(index)
         self.panels[index].list_view.focus()
 
+    # --- фильтр и скрытые файлы ---------------------------------------------
+
+    def action_filter(self) -> None:
+        bar = self.query_one(FilterBar)
+        inp = self.query_one("#filter-input", FilterInput)
+        bar.add_class("visible")
+        inp.value = self.active_panel.filter_query
+        inp.focus()
+
+    async def on_input_changed(self, event: Input.Changed) -> None:
+        if event.input.id == "filter-input":
+            await self.active_panel.set_filter(event.value)
+
+    async def on_input_submitted(self, event: Input.Submitted) -> None:
+        if event.input.id == "filter-input":
+            self.query_one(FilterBar).remove_class("visible")
+            self.active_panel.list_view.focus()
+
+    async def reset_filter_and_close(self) -> None:
+        self.query_one(FilterBar).remove_class("visible")
+        inp = self.query_one("#filter-input", FilterInput)
+        inp.value = ""
+        await self.active_panel.set_filter("")
+        self.active_panel.list_view.focus()
+
+    async def action_clear_filter(self) -> None:
+        bar = self.query_one(FilterBar)
+        if bar.has_class("visible") or self.active_panel.filter_query:
+            await self.reset_filter_and_close()
+
+    async def action_toggle_hidden(self) -> None:
+        self.show_hidden = not self.show_hidden
+        for panel in self.panels:
+            current = panel.list_view.current_entry
+            keep = current.name if current is not None else None
+            await panel.reload(select_name=keep)
+        state = "показаны" if self.show_hidden else "скрыты"
+        self.notify(f"Скрытые файлы: {state}", title="Ctrl+H")
+
     # --- навигация ----------------------------------------------------------
 
     async def on_file_list_opened(self, event: FileList.Opened) -> None:
@@ -492,6 +656,7 @@ class MCApp(App):
         if entry.is_dir:
             # При выходе «наверх» выделим ту папку, из которой вышли.
             select = panel.path.name if entry.name == ".." else None
+            self.query_one(FilterBar).remove_class("visible")
             await panel.change_dir(entry.path, select_name=select)
         else:
             self.view_file(entry)
@@ -500,6 +665,7 @@ class MCApp(App):
         panel = self.active_panel
         parent = panel.path.parent
         if parent != panel.path:
+            self.query_one(FilterBar).remove_class("visible")
             await panel.change_dir(parent, select_name=panel.path.name)
 
     # --- операции ------------------------------------------------------------
@@ -522,6 +688,44 @@ class MCApp(App):
         elif not entry.is_dir:
             self.view_file(entry)
 
+    # Действия с диалогами помечены @work: в Textual 8 диалог через
+    # push_screen_wait можно ждать только внутри воркера. exclusive=True
+    # не даст открыть два одинаковых диалога подряд.
+    @work(exclusive=True)
+    async def action_edit(self) -> None:
+        panel = self.active_panel
+        entry = panel.list_view.current_entry
+        if entry is None or entry.is_dir:
+            self.notify("Выберите файл для редактирования", severity="warning", title="F4")
+            return
+        try:
+            data = entry.path.read_bytes()
+        except OSError as exc:
+            self.notify(f"Не удалось прочитать: {exc}", severity="error", title="F4")
+            return
+        if len(data) > MAX_VIEW_BYTES:
+            self.notify(
+                f"Файл слишком большой для редактора (>{human_size(MAX_VIEW_BYTES)})",
+                severity="warning",
+                title="F4",
+            )
+            return
+        text = data.decode("utf-8", errors="replace")
+        updated = await self.push_screen_wait(
+            EditScreen(display_path(entry.path), text)
+        )
+        if updated is None:
+            return
+        try:
+            entry.path.write_text(updated, encoding="utf-8")
+        except OSError as exc:
+            self.notify(f"Не удалось сохранить: {exc}", severity="error", title="F4")
+        else:
+            self.notify(f"Сохранено: {entry.name}", title="F4")
+            await panel.reload(select_name=entry.name)
+            if self.other_panel.path == panel.path:
+                await self.other_panel.reload()
+
     async def _ask_dir(self, title: str) -> Path | None:
         """Спрашивает каталог назначения (по умолчанию — каталог другой панели)."""
         answer = await self.push_screen_wait(
@@ -536,9 +740,6 @@ class MCApp(App):
             return None
         return target
 
-    # Действия с диалогами помечены @work: в Textual 8 диалог через
-    # push_screen_wait можно ждать только внутри воркера. exclusive=True
-    # не даст открыть два одинаковых диалога подряд.
     @work(exclusive=True)
     async def action_copy(self) -> None:
         entry = self.active_panel.list_view.current_entry
