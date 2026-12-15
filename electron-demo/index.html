@@ -18,13 +18,20 @@
     }
 
     h1 {
-      margin: 0 0 12px;
+      margin: 0 0 6px;
       font-size: 18px;
+    }
+
+    .subtitle {
+      margin: 0 0 12px;
+      font-size: 13px;
+      color: #555;
     }
 
     .input-row {
       display: flex;
       gap: 8px;
+      align-items: center;
     }
 
     #task-input {
@@ -32,6 +39,14 @@
       padding: 8px 10px;
       border: 1px solid #c3c8d1;
       border-radius: 6px;
+      font: inherit;
+    }
+
+    #priority-select {
+      padding: 8px 10px;
+      border: 1px solid #c3c8d1;
+      border-radius: 6px;
+      background: #fff;
       font: inherit;
     }
 
@@ -47,6 +62,14 @@
 
     button:hover {
       background: #1d4ed8;
+    }
+
+    button.secondary {
+      background: #64748b;
+    }
+
+    button.secondary:hover {
+      background: #475569;
     }
 
     #task-list {
@@ -76,7 +99,7 @@
       flex: 1;
     }
 
-    /* Кнопка «Удалить» в строке списка — Легче основной. */
+    /* Кнопка «Удалить» в строке списка — легче основной. */
     #task-list li button {
       background: transparent;
       color: #b91c1c;
@@ -87,6 +110,9 @@
     }
 
     footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
       padding: 10px 20px;
       border-top: 1px solid #e2e5ea;
       background: #fff;
@@ -98,16 +124,32 @@
 <body>
   <header>
     <h1>Список задач (Electron)</h1>
+    <p class="subtitle">Дополнено: выбор приоритета и кнопка очистки списка.</p>
     <div class="input-row">
       <input id="task-input" type="text" placeholder="Введите новую задачу..." />
+      <select id="priority-select" title="Приоритет задачи">
+        <option value="low">Низкий</option>
+        <option value="normal" selected>Обычный</option>
+        <option value="high">Высокий</option>
+      </select>
       <button id="add-button" type="button">Добавить</button>
     </div>
   </header>
 
   <ul id="task-list"></ul>
 
-  <footer id="status">Задач: 0</footer>
+  <footer>
+    <span id="status">Задач: 0</span>
+    <button id="clear-all" type="button" class="secondary">Очистить всё</button>
+  </footer>
 
   <script src="renderer.js"></script>
+  <script>
+    // Дополнительная логика: очистка списка задач
+    document.getElementById('clear-all').addEventListener('click', function () {
+      document.getElementById('task-list').innerHTML = '';
+      document.getElementById('status').textContent = 'Задач: 0';
+    });
+  </script>
 </body>
 </html>
