@@ -10,6 +10,7 @@
     Tab        переключить активную панель
     Enter      открыть каталог / показать файл
     Backspace  на уровень вверх
+    Ctrl+H     показать/скрыть скрытые файлы (имена, начинающиеся с точки)
     F3         просмотр файла
     F5         копировать в каталог другой панели
     F6         переместить / переименовать
@@ -57,8 +58,11 @@ class Entry:
         return self.name + ("/" if self.is_dir else "")
 
 
-def scan_dir(path: Path) -> list[Entry]:
-    """Список содержимого каталога: «..», затем каталоги, затем файлы."""
+def scan_dir(path: Path, show_hidden: bool = True) -> list[Entry]:
+    """Список содержимого каталога: «..», затем каталоги, затем файлы.
+
+    Если show_hidden=False, имена, начинающиеся с точки, не попадают в список
+    """
     entries: list[Entry] = []
     parent = path.parent
     if parent != path:  # не для корня «/»
@@ -68,6 +72,8 @@ def scan_dir(path: Path) -> list[Entry]:
     files: list[Entry] = []
     with os.scandir(path) as it:
         for de in it:
+            if not show_hidden and de.name.startswith("."):
+                continue
             try:
                 is_dir = de.is_dir()
                 st = de.stat()
@@ -238,12 +244,12 @@ class FilePanel(Vertical):
     async def reload(self, select_name: str | None = None) -> None:
         """Перечитывает каталог и перестраивает список."""
         try:
-            entries = scan_dir(self.path)
-        except OSError as exc:  # каталог удалили или закрыли прямо во время работы
+            entries = scan_dir(self.path, self.app.show_hidden)
+        except OSError as exc:
             self.app.notify(f"Не удалось читать {self.path}: {exc}", severity="error")
             self.path = Path.home()
             try:
-                entries = scan_dir(self.path)
+                entries = scan_dir(self.path, self.app.show_hidden)
             except OSError:
                 return
 
@@ -266,7 +272,7 @@ class FilePanel(Vertical):
 
     async def change_dir(self, path: Path, select_name: str | None = None) -> bool:
         try:
-            scan_dir(path)  # проверяем заранее, что каталог читается
+            scan_dir(path, self.app.show_hidden)  # проверяем заранее, что каталог читается
         except OSError as exc:
             self.app.notify(f"Не удалось открыть {display_path(path)}: {exc}",
                             severity="error", title="Каталог")
@@ -419,6 +425,7 @@ class MCApp(App):
     BINDINGS = [
         Binding("tab", "switch_panels", "Панели", priority=True),
         Binding("backspace", "go_up", "Вверх"),
+        Binding("ctrl+h", "toggle_hidden", "Скрытые"),
         Binding("f3", "view", "Просмотр"),
         Binding("f5", "copy", "Копировать"),
         Binding("f6", "move", "Переместить"),
@@ -433,6 +440,7 @@ class MCApp(App):
         self.theme = "mc"
         self._paths = [left, right]
         self._active_index = 0
+        self.show_hidden: bool = False
 
     # --- композация и состояние панелей -----------------------------------
 
@@ -501,6 +509,24 @@ class MCApp(App):
         parent = panel.path.parent
         if parent != panel.path:
             await panel.change_dir(parent, select_name=panel.path.name)
+    
+    # --- видимость скрытых файлов -----------------------------------------
+
+    @work(exclusive=True)
+    async def _reload_all_panels(self) -> None:
+        """Перезагружает обе панели, по возможности сохраняя выделение."""
+        saved: list[str | None] = []
+        for panel in self.panels:
+            cur = panel.list_view.current_entry
+            saved.append(cur.name if cur and cur.name != ".." else None)
+        for panel, name in zip(self.panels, saved):
+            await panel.reload(select_name=name)
+
+    def action_toggle_hidden(self) -> None:
+        self.show_hidden = not self.show_hidden
+        state = "показаны" if self.show_hidden else "скрыты"
+        self.notify(f"Скрытые файлы: {state}", title="Ctrl+H")
+        self._reload_all_panels()
 
     # --- операции ------------------------------------------------------------
 
