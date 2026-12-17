@@ -6,29 +6,58 @@ IDR_MAINMENU MENU
 BEGIN
     POPUP "&File"
     BEGIN
-        MENUITEM "E&xit\tCtrl+Q",   IDM_FILE_EXIT
+        MENUITEM "&Undo\tCtrl+Z",        IDM_EDIT_UNDO
+        MENUITEM "&Clear Canvas\tCtrl+L", IDM_FILE_CLEAR
+        MENUITEM SEPARATOR
+        MENUITEM "E&xit\tCtrl+Q",        IDM_FILE_EXIT
+    END
+    POPUP "&Shape"
+    BEGIN
+        MENUITEM "&Rectangle\t1",        IDM_SHAPE_RECT
+        MENUITEM "&Ellipse\t2",          IDM_SHAPE_ELLIPSE
+        MENUITEM "&Diamond\t3",          IDM_SHAPE_DIAMOND
+    END
+    POPUP "&Color"
+    BEGIN
+        MENUITEM "Steel &Blue",          IDM_COLOR_BLUE
+        MENUITEM "Coral &Red",           IDM_COLOR_CORAL
+        MENUITEM "Forest &Green",        IDM_COLOR_GREEN
+        MENUITEM "Amber &Gold",          IDM_COLOR_GOLD
+    END
+    POPUP "&View"
+    BEGIN
+        MENUITEM "Show &Grid\tG",        IDM_VIEW_GRID
     END
     POPUP "&Help"
     BEGIN
-        MENUITEM "&About...\tF1",   IDM_HELP_ABOUT
+        MENUITEM "&About...\tF1",        IDM_HELP_ABOUT
     END
 END
 
 /* Акселераторы (глобальные горячие клавиши) */
 IDR_ACCEL ACCELERATORS
 BEGIN
-    "Q",   IDM_FILE_EXIT,  VIRTKEY, CONTROL
-    VK_F1, IDM_HELP_ABOUT, VIRTKEY
+    "Q",       IDM_FILE_EXIT,     VIRTKEY, CONTROL
+    "Z",       IDM_EDIT_UNDO,     VIRTKEY, CONTROL
+    "L",       IDM_FILE_CLEAR,    VIRTKEY, CONTROL
+    VK_DELETE, IDM_FILE_CLEAR,    VIRTKEY
+    "1",       IDM_SHAPE_RECT,    VIRTKEY
+    "2",       IDM_SHAPE_ELLIPSE, VIRTKEY
+    "3",       IDM_SHAPE_DIAMOND, VIRTKEY
+    "G",       IDM_VIEW_GRID,     VIRTKEY
+    VK_F1,     IDM_HELP_ABOUT,    VIRTKEY
 END
 
 /* Диалог About */
-IDD_ABOUT DIALOGEX 0, 0, 200, 80
+IDD_ABOUT DIALOGEX 0, 0, 230, 108
 STYLE DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "About Win32 Demo"
 FONT 9, "Segoe UI"
 BEGIN
-    LTEXT           "Win32 Demo v1.0", -1, 10, 10, 180, 10
-    LTEXT           "Pure C + Win32 API example.", -1, 10, 24, 180, 10
-    LTEXT           "(c) 2026", -1, 10, 38, 180, 10
-    DEFPUSHBUTTON   "OK", IDOK, 75, 58, 50, 14
+    LTEXT           "Win32 Interactive Canvas v1.1", -1, 10, 10, 210, 10
+    LTEXT           "Pure C + Win32 API (GDI double buffering).", -1, 10, 24, 210, 10
+    LTEXT           "LMB drag: draw shape | RMB / Ctrl+Z: undo", -1, 10, 40, 210, 10
+    LTEXT           "1/2/3: shape | G: grid | Ctrl+L: clear", -1, 10, 54, 210, 10
+    LTEXT           "(c) 2026", -1, 10, 70, 210, 10
+    DEFPUSHBUTTON   "OK", IDOK, 90, 86, 50, 14
 END
