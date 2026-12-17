@@ -543,11 +543,14 @@ class MCApp(App):
             if not await self._confirm( 
                 f"«{new_name}» уже есть. Сохранить как «{dated_name}»?"): 
                 return
-
-        entry.path.rename(dest)
-        self.notify(f"Переименовано в «{dest.name}»", title="F2")
-        await self.active_panel.reload(select_name=dest.name)
-        await self.other_panel.reload()
+        try:
+            entry.path.rename(dest)
+            self.notify(f"Переименовано в «{dest.name}»", title="F2")
+            await self.active_panel.reload(select_name=dest.name)
+            await self.other_panel.reload()
+        except OSError:
+            self.notify("Неудалось переименовать файл",severity="warning")
+            return
         
         return
 
