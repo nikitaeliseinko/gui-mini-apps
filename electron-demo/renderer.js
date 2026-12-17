@@ -5,7 +5,11 @@
 const input = document.getElementById('task-input');
 const addButton = document.getElementById('add-button');
 const list = document.getElementById('task-list');
-const status = document.getElementById('status');
+const query = document.getElementById('query');
+const filter = document.getElementById('filter');
+const progress = document.getElementById('progress');
+const empty = document.getElementById('empty');
+const summary = document.getElementById('status');
 
 let tasks = []; // [{ title, done }, ...] — состояние приложения
 
@@ -14,14 +18,16 @@ const loadTasks = () => window.tasksApi.load();
 const saveTasks = () => window.tasksApi.save(tasks).catch(console.error);
 
 function render() {
+  const visible = selectTasks(tasks, query.value, filter.value);
   list.replaceChildren(
-    ...tasks.map((task, index) => {
+    ...visible.map((task) => {
       const li = document.createElement('li');
       if (task.done) li.classList.add('done');
 
       const checkbox = document.createElement('input');
       checkbox.type = 'checkbox';
       checkbox.checked = task.done;
+      checkbox.setAttribute('aria-label', task.title);
       checkbox.addEventListener('change', () => {
         task.done = checkbox.checked;
         render();
@@ -34,9 +40,10 @@ function render() {
 
       const remove = document.createElement('button');
       remove.type = 'button';
+      remove.setAttribute('aria-label', 'Удалить: ' + task.title);
       remove.textContent = 'Удалить';
       remove.addEventListener('click', () => {
-        tasks.splice(index, 1);
+        tasks.splice(tasks.indexOf(task), 1);
         render();
         saveTasks();
       });
@@ -47,7 +54,11 @@ function render() {
   );
 
   const done = tasks.filter((task) => task.done).length;
-  status.textContent = `Всего задач: ${tasks.length}    Выполнено: ${done}`;
+  empty.hidden = visible.length > 0;
+  empty.textContent = tasks.length ? 'По заданным условиям задач нет.' : 'Добавьте первую задачу.';
+  progress.max = tasks.length || 1;
+  progress.value = done;
+  summary.textContent = `Показано: ${visible.length} из ${tasks.length} · Выполнено: ${done} · Осталось: ${tasks.length - done}`;
 }
 
 function addTask() {
@@ -55,12 +66,16 @@ function addTask() {
   if (!title) return;
 
   tasks.push({ title, done: false });
+  query.value = '';
+  filter.value = 'all';
   input.value = '';
   input.focus();
   render();
   saveTasks();
 }
 
+query.addEventListener('input', render);
+filter.addEventListener('change', render);
 addButton.addEventListener('click', addTask);
 input.addEventListener('keydown', (event) => {
   if (event.key === 'Enter') addTask();
