@@ -3,8 +3,9 @@
 Запуск из каталога проекта:
     python smoke_test.py
 
-Проверяет: навигацию (Enter/Backspace/Tab) и операции F3/F5/F6/F7/F8
-через реальные нажатия клавиш и настоящие модальные диалоги.
+Проверяет: навигацию (Enter/Backspace/Tab), операции F3/F5/F6/F7/F8 и
+переключение скрытых файлов (Ctrl+H) через реальные нажатия клавиш и
+настоящие модальные диалоги.
 """
 
 import asyncio
@@ -36,6 +37,7 @@ async def run_test() -> None:
         (root / "docs").mkdir()
         (root / "readme.md").write_text("# readme", encoding="utf-8")
         (root / "data.txt").write_text("hello", encoding="utf-8")
+        (root / ".hidden").write_text("secret", encoding="utf-8")
         copy_dir = root / "copy_dir"
         copy_dir.mkdir()
 
@@ -120,6 +122,19 @@ async def run_test() -> None:
             await settle(pilot)
             assert not (root / "readme.md").exists()
             print("+    удаление с подтверждением (F8)")
+
+            # Ctrl+H — показать скрытые файлы, затем скрыть обратно
+            names = [e.name for e in left.list_view.entries]
+            assert ".hidden" not in names, names
+            await pilot.press("ctrl+h")
+            await settle(pilot)
+            names = [e.name for e in left.list_view.entries]
+            assert ".hidden" in names, names
+            await pilot.press("ctrl+h")
+            await settle(pilot)
+            names = [e.name for e in left.list_view.entries]
+            assert ".hidden" not in names, names
+            print("+    переключение скрытых файлов (Ctrl+H)")
 
     print("\nSMOKE TEST OK")
 
