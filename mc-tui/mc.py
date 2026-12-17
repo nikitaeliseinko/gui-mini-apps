@@ -10,6 +10,7 @@
     Tab        переключить активную панель
     Enter      открыть каталог / показать файл
     Backspace  на уровень вверх
+    F2 / Esc   поиск по имени / сброс фильтра
     F3         просмотр файла
     F5         копировать в каталог другой панели
     F6         переместить / переименовать
@@ -27,7 +28,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from textual import work
+from rich.text import Text
+from textual import events, work
 from textual.app import App, Binding, ComposeResult
 from textual.containers import Container, Horizontal, Vertical
 from textual.message import Message
@@ -189,7 +191,10 @@ class FileList(ListView):
             self.entry = entry
             super().__init__()
 
-    BINDINGS = [Binding("enter", "open", show=False)]
+    BINDINGS = [
+        Binding("enter", "open", show=False),
+        Binding("escape", "app.clear_filter", show=False),
+    ]
 
     def __init__(self, **kwargs) -> None:
         self.entries: list[Entry] = []
@@ -226,6 +231,8 @@ class FilePanel(Vertical):
 
     def __init__(self, path: Path, **kwargs) -> None:
         self.path = path
+        self.filter_text = ""
+        self.visible_count = 0
         self.list_view = FileList()
         super().__init__(**kwargs)
 
@@ -241,11 +248,19 @@ class FilePanel(Vertical):
             entries = scan_dir(self.path)
         except OSError as exc:  # каталог удалили или закрыли прямо во время работы
             self.app.notify(f"Не удалось читать {self.path}: {exc}", severity="error")
+            self.filter_text = ""
             self.path = Path.home()
             try:
                 entries = scan_dir(self.path)
             except OSError:
                 return
+
+        # «..» доступен всегда, но не входит в число результатов.
+        total = sum(e.name != ".." for e in entries)
+        if self.filter_text:
+            query = self.filter_text.casefold()
+            entries = [e for e in entries if e.name == ".." or query in e.name.casefold()]
+        self.visible_count = sum(e.name != ".." for e in entries)
 
         lv = self.list_view
         lv.entries = entries
@@ -253,6 +268,8 @@ class FilePanel(Vertical):
         await lv.mount_all(FileItem(entry) for entry in entries)
 
         index = 0
+        if self.filter_text and self.visible_count and entries[0].name == "..":
+            index = 1  # Сразу выбираем первое совпадение.
         if select_name is not None:
             for i, entry in enumerate(entries):
                 if entry.name == select_name:
@@ -261,7 +278,10 @@ class FilePanel(Vertical):
         lv.index = index if entries else None
 
         self.border_title = display_path(self.path)
-        self.border_subtitle = f"{max(len(entries) - 1, 0)} эл."
+        if self.filter_text:
+            self.border_subtitle = Text(f"{self.visible_count} из {total} · Esc · {self.filter_text}")
+        else:
+            self.border_subtitle = f"{total} эл."
         self.app.refresh_status()
 
     async def change_dir(self, path: Path, select_name: str | None = None) -> bool:
@@ -271,6 +291,7 @@ class FilePanel(Vertical):
             self.app.notify(f"Не удалось открыть {display_path(path)}: {exc}",
                             severity="error", title="Каталог")
             return False
+        self.filter_text = ""
         self.path = Path(path)
         await self.reload(select_name)
         return True
@@ -280,8 +301,7 @@ class StatusBar(Static):
     """Нижняя строка: что выбрано, размер, дата, сколько элементов."""
 
     def show(self, panel: FilePanel) -> None:
-        entries = panel.list_view.entries
-        count = max(len(entries) - 1, 0)
+        count = panel.visible_count
         entry = panel.list_view.current_entry
         if entry is None:
             self.update(f" {display_path(panel.path)}  ·  {count} эл. ")
@@ -317,7 +337,9 @@ class Prompt(ModalScreen[str | None]):
     def on_input_submitted(self, event: Input.Submitted) -> None:
         self.dismiss(event.value.strip() or None)
 
-    def key_escape(self) -> None:
+    def key_escape(self, event: events.Key) -> None:
+        event.stop()
+        event.prevent_default()
         self.dismiss(None)
 
 
@@ -419,6 +441,7 @@ class MCApp(App):
     BINDINGS = [
         Binding("tab", "switch_panels", "Панели", priority=True),
         Binding("backspace", "go_up", "Вверх"),
+        Binding("f2", "search", "Поиск"),
         Binding("f3", "view", "Просмотр"),
         Binding("f5", "copy", "Копировать"),
         Binding("f6", "move", "Переместить"),
@@ -514,6 +537,23 @@ class MCApp(App):
         if len(data) > MAX_VIEW_BYTES:
             text += f"\n… файл обрезан ({human_size(len(data))})"
         self.push_screen(ViewScreen(display_path(entry.path), text))
+
+    @work(exclusive=True)
+    async def action_search(self) -> None:
+        panel = self.active_panel
+        query = await self.push_screen_wait(
+            Prompt("Поиск по части имени файла или папки", panel.filter_text)
+        )
+        if query:
+            panel.filter_text = query
+            await panel.reload()
+
+    async def action_clear_filter(self) -> None:
+        panel = self.active_panel
+        if panel.filter_text:
+            current = panel.list_view.current_entry
+            panel.filter_text = ""
+            await panel.reload(current.name if current else None)
 
     def action_view(self) -> None:
         entry = self.active_panel.list_view.current_entry
