@@ -419,6 +419,7 @@ class MCApp(App):
     BINDINGS = [
         Binding("tab", "switch_panels", "Панели", priority=True),
         Binding("backspace", "go_up", "Вверх"),
+        Binding("f2", "rename","Переименовать"),
         Binding("f3", "view", "Просмотр"),
         Binding("f5", "copy", "Копировать"),
         Binding("f6", "move", "Переместить"),
@@ -514,6 +515,41 @@ class MCApp(App):
         if len(data) > MAX_VIEW_BYTES:
             text += f"\n… файл обрезан ({human_size(len(data))})"
         self.push_screen(ViewScreen(display_path(entry.path), text))
+
+    @work(exclusive=True)
+    async def action_rename(self) -> None:
+        entry = self.active_panel.list_view.current_entry
+        if entry is None:
+            self.notify("Ничего не выбрано",severity="warning")
+            return
+        if entry.name == "..":
+            self.notify("Нельзя переименовать",severity="warning")
+            return
+        
+        new_name = await self.push_screen_wait(Prompt("Введите новое имя:",initial=entry.name))
+
+        if new_name is None or new_name == entry.name:
+            return
+        
+        dest = entry.path.parent / new_name
+
+        if dest.exists(): 
+            stamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S") 
+            stem, suffix = dest.stem, dest.suffix
+            dated_name = f"{stem}.{stamp}{suffix}"
+            
+            dated_dst = entry.path.parent / dated_name
+
+            if not await self._confirm( 
+                f"«{new_name}» уже есть. Сохранить как «{dated_name}»?"): 
+                return
+
+        entry.path.rename(dest)
+        self.notify(f"Переименовано в «{dest.name}»", title="F2")
+        await self.active_panel.reload(select_name=dest.name)
+        await self.other_panel.reload()
+        
+        return
 
     def action_view(self) -> None:
         entry = self.active_panel.list_view.current_entry
