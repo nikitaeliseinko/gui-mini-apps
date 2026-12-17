@@ -1,0 +1,13 @@
+const assert = require('node:assert/strict');
+const select = require('./selection');
+const rows = [{title:'Код',done:true},{title:'Отчёт',done:false},{title:'Код',done:false}];
+assert.deepEqual(select(rows, ' КОД ', 'all'), [rows[0],rows[2]]);
+assert.deepEqual(select(rows, '', 'done'), [rows[0]]);
+assert.deepEqual(select(rows, 'отч', 'open'), [rows[1]]);
+assert.deepEqual(select(rows, 'отч', 'done'), []);
+assert.deepEqual(select([], '', 'all'), []);
+const chosen = select(rows, 'код', 'open')[0];
+assert.equal(rows.indexOf(chosen), 2);
+rows.splice(rows.indexOf(chosen), 1);
+assert.deepEqual(rows.map(t=>t.title), ['Код','Отчёт']);
+console.log('7 checks passed');

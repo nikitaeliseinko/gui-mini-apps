@@ -93,6 +93,14 @@
       color: #555;
       font-size: 13px;
     }
+    .filters { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap }
+    .filters input, select { font:inherit; border:1px solid #c3c8d1; border-radius:6px; padding:7px }
+    .filters input { flex:1; min-width:90px }
+    #task-input { min-width:0 }
+    .title { overflow-wrap:anywhere; min-width:0 }
+    #empty { margin:20px; color:#465268 }
+    progress { width:100%; accent-color:#2563eb; margin-top:12px }
+    :focus-visible { outline:3px solid #193f90; outline-offset:2px }
   </style>
 </head>
 <body>
@@ -102,12 +110,23 @@
       <input id="task-input" type="text" placeholder="Введите новую задачу..." />
       <button id="add-button" type="button">Добавить</button>
     </div>
+    <div class="filters">
+      <input id="query" type="search" aria-label="Поиск по названию" placeholder="Поиск по названию">
+      <select id="filter" aria-label="Статус задачи">
+        <option value="all">Все задачи</option>
+        <option value="open">В работе</option>
+        <option value="done">Выполненные</option>
+      </select>
+    </div>
+    <progress id="progress" value="0" max="1" aria-label="Выполнено задач"></progress>
   </header>
 
   <ul id="task-list"></ul>
 
-  <footer id="status">Задач: 0</footer>
+  <p id="empty" hidden></p>
+  <footer id="status" role="status">Задач: 0</footer>
 
+  <script src="selection.js"></script>
   <script src="renderer.js"></script>
 </body>
 </html>
