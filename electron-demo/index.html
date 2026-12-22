@@ -1,113 +1,343 @@
 <!doctype html>
-<!-- Интерфейс — обычная HTML-страница: никаких контролов WinForms, никакого XAML.
-     Здесь разметка и стили, логика — в renderer.js. -->
 <html lang="ru">
-<head>
-  <meta charset="utf-8" />
-  <title>Electron Demo — список задач</title>
-  <style>
-    body {
-      margin: 0;
-      font-family: system-ui, sans-serif;
-      background: #f4f5f7;
-      color: #222;
-    }
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TaskFlow — список задач</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f3f5f9;
+        --surface: #ffffff;
+        --text: #202534;
+        --muted: #788195;
+        --border: #e4e8f0;
+        --primary: #4f6df5;
+        --primary-hover: #3c57d5;
+        --danger: #dc5151;
+        --shadow: 0 8px 30px rgba(30, 45, 80, 0.06);
+      }
 
-    header {
-      padding: 16px 20px 0;
-    }
+      body.dark {
+        color-scheme: dark;
+        --bg: #171b27;
+        --surface: #222838;
+        --text: #edf0f7;
+        --muted: #a0a9bc;
+        --border: #343d51;
+        --primary: #7189ff;
+        --primary-hover: #8ca0ff;
+        --danger: #ff7777;
+        --shadow: 0 8px 30px rgba(0, 0, 0, 0.18);
+      }
 
-    h1 {
-      margin: 0 0 12px;
-      font-size: 18px;
-    }
+      * {
+        box-sizing: border-box;
+      }
 
-    .input-row {
-      display: flex;
-      gap: 8px;
-    }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        padding: 32px 20px;
+        background: var(--bg);
+        color: var(--text);
+        font-family: system-ui, sans-serif;
+        transition:
+          background 0.2s,
+          color 0.2s;
+      }
 
-    #task-input {
-      flex: 1;
-      padding: 8px 10px;
-      border: 1px solid #c3c8d1;
-      border-radius: 6px;
-      font: inherit;
-    }
+      .app {
+        width: 100%;
+        max-width: 700px;
+        margin: 0 auto;
+      }
 
-    button {
-      padding: 8px 14px;
-      border: 0;
-      border-radius: 6px;
-      background: #2563eb;
-      color: #fff;
-      font: inherit;
-      cursor: pointer;
-    }
+      header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 24px;
+      }
 
-    button:hover {
-      background: #1d4ed8;
-    }
+      h1 {
+        margin: 0;
+        font-size: 27px;
+      }
 
-    #task-list {
-      margin: 16px 20px;
-      padding: 0;
-      list-style: none;
-    }
+      .subtitle {
+        margin: 5px 0 0;
+        color: var(--muted);
+        font-size: 14px;
+      }
 
-    #task-list li {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      margin-bottom: 6px;
-      padding: 8px 12px;
-      background: #fff;
-      border: 1px solid #e2e5ea;
-      border-radius: 6px;
-    }
+      button,
+      input,
+      select {
+        font: inherit;
+      }
 
-    /* Выполненная задача: зачёркнута и обесцвечена. */
-    #task-list li.done .title {
-      text-decoration: line-through;
-      color: #8a8f98;
-    }
+      button {
+        cursor: pointer;
+      }
 
-    #task-list .title {
-      flex: 1;
-    }
+      .theme-button {
+        padding: 9px 13px;
+        border: 1px solid var(--border);
+        border-radius: 9px;
+        background: var(--surface);
+        color: var(--text);
+      }
 
-    /* Кнопка «Удалить» в строке списка — Легче основной. */
-    #task-list li button {
-      background: transparent;
-      color: #b91c1c;
-    }
+      .panel {
+        padding: 20px;
+        border: 1px solid var(--border);
+        border-radius: 15px;
+        background: var(--surface);
+        box-shadow: var(--shadow);
+      }
 
-    #task-list li button:hover {
-      background: #fee2e2;
-    }
+      .input-row {
+        display: flex;
+        gap: 10px;
+      }
 
-    footer {
-      padding: 10px 20px;
-      border-top: 1px solid #e2e5ea;
-      background: #fff;
-      color: #555;
-      font-size: 13px;
-    }
-  </style>
-</head>
-<body>
-  <header>
-    <h1>Список задач (Electron)</h1>
-    <div class="input-row">
-      <input id="task-input" type="text" placeholder="Введите новую задачу..." />
-      <button id="add-button" type="button">Добавить</button>
-    </div>
-  </header>
+      #task-input {
+        flex: 1;
+        min-width: 0;
+        padding: 12px 14px;
+        border: 1px solid var(--border);
+        border-radius: 9px;
+        outline: none;
+        background: var(--bg);
+        color: var(--text);
+      }
 
-  <ul id="task-list"></ul>
+      #task-input:focus {
+        border-color: var(--primary);
+      }
 
-  <footer id="status">Задач: 0</footer>
+      .add-button {
+        padding: 11px 18px;
+        border: 0;
+        border-radius: 9px;
+        background: var(--primary);
+        color: white;
+        font-weight: 600;
+      }
 
-  <script src="renderer.js"></script>
-</body>
+      .add-button:hover {
+        background: var(--primary-hover);
+      }
+
+      .toolbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 22px;
+      }
+
+      .filters {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      .filter-button {
+        padding: 8px 12px;
+        border: 0;
+        border-radius: 8px;
+        background: transparent;
+        color: var(--muted);
+      }
+
+      .filter-button.active {
+        background: var(--primary);
+        color: white;
+      }
+
+      #sort-select {
+        padding: 8px 10px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--surface);
+        color: var(--text);
+      }
+
+      #task-list {
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+        margin: 20px 0 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      #task-list li {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        padding: 12px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: var(--surface);
+      }
+
+      #task-list input[type='checkbox'] {
+        width: 17px;
+        height: 17px;
+        accent-color: var(--primary);
+        cursor: pointer;
+      }
+
+      .title {
+        flex: 1;
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+
+      li.done .title {
+        color: var(--muted);
+        text-decoration: line-through;
+      }
+
+      .edit-button,
+      .remove-button {
+        padding: 7px 9px;
+        border: 0;
+        border-radius: 7px;
+        background: transparent;
+      }
+
+      .edit-button {
+        color: var(--primary);
+      }
+
+      .remove-button {
+        color: var(--danger);
+      }
+
+      .edit-button:hover,
+      .remove-button:hover {
+        background: var(--bg);
+      }
+
+      .edit-input {
+        flex: 1;
+        min-width: 0;
+        padding: 7px;
+        border: 1px solid var(--primary);
+        border-radius: 7px;
+        background: var(--bg);
+        color: var(--text);
+      }
+
+      .empty {
+        padding: 35px 10px;
+        color: var(--muted);
+        text-align: center;
+      }
+
+      footer {
+        display: flex;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 18px;
+        padding-top: 16px;
+        border-top: 1px solid var(--border);
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      #clear-completed {
+        border: 0;
+        background: transparent;
+        color: var(--danger);
+      }
+
+      @media (max-width: 500px) {
+        body {
+          padding: 20px 12px;
+        }
+
+        h1 {
+          font-size: 22px;
+        }
+
+        .panel {
+          padding: 14px;
+        }
+
+        .input-row {
+          flex-direction: column;
+        }
+
+        .add-button {
+          width: 100%;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="app">
+      <header>
+        <div>
+          <h1>Мои задачи</h1>
+          <p class="subtitle">Планируй дела и следи за результатами</p>
+        </div>
+        <button id="theme-button" class="theme-button" type="button">
+          🌙 Тёмная тема
+        </button>
+      </header>
+
+      <section class="panel">
+        <div class="input-row">
+          <input
+            id="task-input"
+            type="text"
+            placeholder="Какое дело нужно выполнить?"
+            maxlength="200"
+          />
+          <button id="add-button" class="add-button" type="button">
+            + Добавить
+          </button>
+        </div>
+
+        <div class="toolbar">
+          <div class="filters">
+            <button class="filter-button active" data-filter="all">Все</button>
+            <button class="filter-button" data-filter="active">Активные</button>
+            <button class="filter-button" data-filter="done">
+              Выполненные
+            </button>
+          </div>
+
+          <select id="sort-select" aria-label="Сортировка задач">
+            <option value="default">По порядку</option>
+            <option value="active">Сначала активные</option>
+            <option value="done">Сначала выполненные</option>
+            <option value="alphabet">По алфавиту</option>
+          </select>
+        </div>
+
+        <ul id="task-list"></ul>
+
+        <div id="empty-message" class="empty">
+          Пока здесь нет задач. Добавь первую!
+        </div>
+
+        <footer>
+          <span id="status">Всего: 0 · Активных: 0 · Выполнено: 0</span>
+          <button id="clear-completed" type="button">
+            Очистить выполненные
+          </button>
+        </footer>
+      </section>
+    </main>
+
+    <script src="renderer.js"></script>
+  </body>
 </html>
