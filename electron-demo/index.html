@@ -101,6 +101,7 @@
     <div class="input-row">
       <input id="task-input" type="text" placeholder="Введите новую задачу..." />
       <button id="add-button" type="button">Добавить</button>
+            <button id="done-all-btn" type="button" style="margin-left: 8px;" onclick="document.querySelectorAll('#task-list li').forEach(li => li.classList.add('done')); document.getElementById('status').innerText = 'Задач: ' + document.querySelectorAll('#task-list li').length + ' (все выполнены)';">Выполнить все</button>
     </div>
   </header>
 
