@@ -49,6 +49,20 @@
       background: #1d4ed8;
     }
 
+    .filter-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    #task-filter {
+      padding: 6px 8px;
+      border: 1px solid #c3c8d1;
+      border-radius: 6px;
+      font: inherit;
+    }
+
     #task-list {
       margin: 16px 20px;
       padding: 0;
@@ -102,11 +116,19 @@
       <input id="task-input" type="text" placeholder="Введите новую задачу..." />
       <button id="add-button" type="button">Добавить</button>
     </div>
+    <div class="filter-row">
+      <label for="task-filter">Показать задачи:</label>
+      <select id="task-filter" aria-controls="task-list">
+        <option value="all">Все</option>
+        <option value="active">Активные</option>
+        <option value="completed">Выполненные</option>
+      </select>
+    </div>
   </header>
 
   <ul id="task-list"></ul>
 
-  <footer id="status">Задач: 0</footer>
+  <footer id="status" role="status">Задач: 0</footer>
 
   <script src="renderer.js"></script>
 </body>
