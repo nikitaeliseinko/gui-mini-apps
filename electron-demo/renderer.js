@@ -6,6 +6,7 @@ const input = document.getElementById('task-input');
 const addButton = document.getElementById('add-button');
 const list = document.getElementById('task-list');
 const status = document.getElementById('status');
+const filter = document.getElementById('task-filter');
 
 let tasks = []; // [{ title, done }, ...] — состояние приложения
 
@@ -14,14 +15,18 @@ const loadTasks = () => window.tasksApi.load();
 const saveTasks = () => window.tasksApi.save(tasks).catch(console.error);
 
 function render() {
+  const visibleTasks = Array.from(tasks.entries()).filter(([, task]) =>
+    filter.value === 'all' || (filter.value === 'completed' ? task.done : !task.done)
+  );
   list.replaceChildren(
-    ...tasks.map((task, index) => {
+    ...visibleTasks.map(([index, task]) => {
       const li = document.createElement('li');
       if (task.done) li.classList.add('done');
 
       const checkbox = document.createElement('input');
       checkbox.type = 'checkbox';
       checkbox.checked = task.done;
+      checkbox.setAttribute('aria-label', `Выполнено: ${task.title}`);
       checkbox.addEventListener('change', () => {
         task.done = checkbox.checked;
         render();
@@ -47,7 +52,7 @@ function render() {
   );
 
   const done = tasks.filter((task) => task.done).length;
-  status.textContent = `Всего задач: ${tasks.length}    Выполнено: ${done}`;
+  status.textContent = `Всего задач: ${tasks.length}    Выполнено: ${done}    Показано: ${visibleTasks.length}`;
 }
 
 function addTask() {
@@ -62,6 +67,7 @@ function addTask() {
 }
 
 addButton.addEventListener('click', addTask);
+filter.addEventListener('change', render);
 input.addEventListener('keydown', (event) => {
   if (event.key === 'Enter') addTask();
 });
